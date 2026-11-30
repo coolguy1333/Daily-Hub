@@ -1,5 +1,8 @@
-# Publishes a GitHub release whenever main has a package.json version that isn't released yet.
-# To release: raise "version" in package.json (and package-lock.json) in a pull request and merge it.
+# Versioning and releases with release-please.
+# On every push to main, release-please keeps one release PR up to date with the next version
+# (from fix: / feat: / feat!: commits) and the changelog. Merging that PR updates package.json,
+# package-lock.json and CHANGELOG.md, tags vX.Y.Z and publishes the GitHub release.
+# Nothing else in this repo tags or publishes releases.
 name: Release
 
 on:
@@ -9,37 +12,37 @@ on:
 
 permissions:
   contents: write
+  pull-requests: write
 
 concurrency:
   group: release
   cancel-in-progress: false
 
 jobs:
-  release:
+  test:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-
       - name: Install
         run: npm ci
-
       - name: Test
         run: npm test
 
-      - name: Release the version in package.json if it is new
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          version=$(node -p "require('./package.json').version")
-          if gh release view "$version" > /dev/null 2>&1; then
-            echo "Release $version already exists, nothing to do."
-            exit 0
-          fi
-          # Tags are plain versions (1.1.0, 1.2.0, ...), like the existing releases.
-          gh release create "$version" --target "$GITHUB_SHA" --title "$version" --generate-notes
-          echo "Released $version."
+  release-please:
+    needs: test
+    runs-on: ubuntu-latest
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - uses: googleapis/release-please-action@v4
+        id: release
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
