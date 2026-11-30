@@ -161,10 +161,18 @@ delete it.
 
 ## Releases
 
-Raising `version` in `package.json` and merging to `main` is all it takes:
-`.github/workflows/release.yml` runs the tests, then tags the merge commit with that version and
-publishes a GitHub release with notes generated from the merged pull requests. If the version is
-already released, it does nothing.
+Versions (`vMAJOR.MINOR.PATCH`) and GitHub releases are made by
+[release-please](https://github.com/googleapis/release-please); don't edit the version or tag by hand.
+
+- Start every commit message and PR title with `fix:` (next patch) or `feat:` (next minor);
+  `feat!:` or a `BREAKING CHANGE:` footer means the next major. `docs:`, `chore:`, `refactor:`,
+  `test:`, `ci:`, `perf:` and `build:` are allowed too but don't make a release. PR checks enforce this.
+- Merge PRs with a **merge commit** (not squash), so every commit reaches `main` as written.
+- On each push to `main`, release-please keeps one open release PR with the next version and
+  `CHANGELOG.md`. Merge that PR when you want to ship: it updates `package.json`, tags `vX.Y.Z`
+  and publishes the GitHub release.
+
+Releases up to 1.3.0 were tagged without the `v` (`1.1.0`, `1.2.0`, `1.3.0`).
 
 ## Development
 
