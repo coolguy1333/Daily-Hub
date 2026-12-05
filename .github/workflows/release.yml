@@ -2,7 +2,7 @@
 # On every push to main, release-please keeps one release PR up to date with the next version
 # (from fix: / feat: / feat!: commits) and the changelog. Merging that PR updates package.json,
 # package-lock.json and CHANGELOG.md, tags vX.Y.Z and publishes the GitHub release.
-# Nothing else in this repo tags or publishes releases.
+# Nothing else in this repo tags or publishes releases. Tests run in ci.yml on the same push.
 name: Release
 
 on:
@@ -19,24 +19,9 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  test:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - name: Install
-        run: npm ci
-      - name: Test
-        run: npm test
-
   release-please:
-    needs: test
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       release_created: ${{ steps.release.outputs.release_created }}
       tag_name: ${{ steps.release.outputs.tag_name }}
