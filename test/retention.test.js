@@ -78,3 +78,40 @@ test('startup drops network snapshots and site notes from hub.json (removed in 1
   assert.equal(fs.statSync(file).mtimeMs, mtime);
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('retention keeps old emails still flagged Need to Read', async () => {
+  const ctx = await h.startApp();
+  try {
+    const hub = ctx.app.hub;
+    const iso = ms => new Date(ms).toISOString();
+    const t0 = ctx.clock.now();
+    hub.publish({ emails: [
+      { id: 'flagged', received_at: iso(t0 - 1000), sender: 'a', subject: 'b', need_to_read: true },
+      { id: 'plain', received_at: iso(t0 - 1000), sender: 'a', subject: 'c' },
+    ] });
+    ctx.clock.advance(31 * DAY);
+    assert.deepEqual(hub.retention(), { emails: 1 });
+    assert.deepEqual(ctx.app.store.hub.emails.map(e => e.id), ['flagged']);
+    hub.setNeedToRead({ ids: ['flagged'], value: false });
+    assert.deepEqual(hub.retention(), { emails: 1 }, 'removed once cleared');
+  } finally { await ctx.close(); }
+});
+
+test('the alert cap drops resolved alerts before open ones', async () => {
+  const ctx = await h.startApp();
+  try {
+    const hub = ctx.app.hub;
+    const at = new Date(ctx.clock.now()).toISOString();
+    const mk = (key, resolved) => ({ key, severity: 'warn', title: 't', detail: '', since: at, updated_at: at, resolved_at: resolved ? at : null });
+    ctx.app.store.transact(x => {
+      x.alerts = [];
+      for (let i = 0; i < 600; i++) x.alerts.push(mk(`open-${i}`, false));
+      for (let i = 0; i < 400; i++) x.alerts.push(mk(`done-${i}`, true));
+    });
+    hub.raiseAlert({ key: 'new-1', severity: 'critical', title: 'new' });
+    const d = ctx.app.store.hub;
+    assert.equal(d.alerts.length, 1000);
+    assert.equal(d.alerts.filter(a => !a.resolved_at).length, 601, 'every open alert kept');
+    assert.ok(!d.alerts.some(a => a.key === 'done-0'), 'oldest resolved alert dropped');
+  } finally { await ctx.close(); }
+});
