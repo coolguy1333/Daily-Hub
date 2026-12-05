@@ -35,3 +35,25 @@ test('client IP comes from CF-Connecting-IP', async () => {
     assert.equal((await reg('203.0.113.6')).status, 201);
   } finally { await ctx.close(); }
 });
+
+test('CF-Connecting-IP is ignored unless the peer is a trusted proxy', async () => {
+  const ctx = await h.startApp({ trustedProxies: 'none' });
+  try {
+    const reg = ip => fetch(`${ctx.base}/oauth/register`, { method: 'POST', headers: { 'content-type': 'application/json', 'cf-connecting-ip': ip }, body: JSON.stringify({ redirect_uris: [h.CLAUDE_REDIRECT] }) });
+    for (let i = 0; i < 10; i++) assert.equal((await reg(`203.0.113.${i}`)).status, 201);
+    assert.equal((await reg('203.0.113.99')).status, 429, 'rotating the header does not dodge the limit');
+  } finally { await ctx.close(); }
+});
+
+test('trusted proxy list: keywords, addresses and ranges', () => {
+  const { trustedProxies, peerTrusted } = require('../lib/app');
+  const def = trustedProxies();
+  for (const a of ['127.0.0.1', '::1', '::ffff:127.0.0.1', '172.17.0.1', '10.1.2.3', '192.168.10.20', '::ffff:172.18.0.1']) assert.equal(peerTrusted(def, a), true, a);
+  for (const a of ['203.0.113.5', '8.8.8.8', '2001:db8::1', '::ffff:203.0.113.5', '', 'junk']) assert.equal(peerTrusted(def, a), false, a);
+  const custom = trustedProxies('loopback, 198.51.100.7, 2001:db8::/32');
+  assert.equal(peerTrusted(custom, '198.51.100.7'), true);
+  assert.equal(peerTrusted(custom, '2001:db8::5'), true);
+  assert.equal(peerTrusted(custom, '10.0.0.1'), false);
+  assert.equal(peerTrusted(trustedProxies('none'), '127.0.0.1'), false);
+  assert.throws(() => trustedProxies('localhost'), /TRUSTED_PROXIES/);
+});
