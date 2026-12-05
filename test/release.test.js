@@ -33,14 +33,14 @@ test('the manifest, package.json and package-lock.json agree on the version', ()
   assert.equal(lock.packages[''].version, pkg.version);
 });
 
-test('release workflow: release-please on push to main, tests first, nothing else releases', () => {
+test('release workflow: release-please on push to main (ci.yml tests the same push), nothing else releases', () => {
   const wf = read('.github/workflows/release.yml');
   assert.match(wf, /on:\n  push:\n    branches: \[main\]\n  workflow_dispatch:/);
   assert.match(wf, /permissions:\n  contents: write\n  pull-requests: write/);
   assert.match(wf, /uses: googleapis\/release-please-action@v4/);
   assert.match(wf, /config-file: release-please-config\.json/);
   assert.match(wf, /manifest-file: \.release-please-manifest\.json/);
-  assert.match(wf, /release-please:\n    needs: test/);
+  assert.doesNotMatch(wf, /needs: test/, 'tests run once, in ci.yml');
   for (const [file, text] of workflows) {
     assert.doesNotMatch(text, /gh release create|git tag |git push/, `${file} must not tag, push or release by hand`);
   }
@@ -53,6 +53,7 @@ test('PR checks: conventional PR titles and commits; tests on pull requests', ()
   assert.match(pr, /wagoid\/commitlint-github-action@v6/);
   assert.match(read('commitlint.config.mjs'), /@commitlint\/config-conventional/);
   const ci = read('.github/workflows/ci.yml');
-  assert.match(ci, /on:\n  pull_request:\n  push:\n    branches: \[main\]/);
+  assert.match(ci, /on:\n  pull_request:\n(    .*\n)*  push:\n    branches: \[main\]/);
+  assert.match(ci, /paths-ignore: \["\.release-please-manifest\.json", "CHANGELOG\.md", "package\.json", "package-lock\.json"\]/);
   assert.match(ci, /run: npm test/);
 });
