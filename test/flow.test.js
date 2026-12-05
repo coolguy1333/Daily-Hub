@@ -103,3 +103,19 @@ test('Claude connector flow: 401 -> discovery -> register -> authorize (PKCE) ->
     assert.equal(again.status, 200);
   } finally { await ctx.close(); }
 });
+
+test('an oversized body gets a 413 response, not a connection reset', async () => {
+  const ctx = await h.startApp();
+  try {
+    const c = await h.connect(ctx);
+    // Chunked (no Content-Length), so the limit is hit while streaming.
+    const big = 'x'.repeat(2 * 1024 * 1024);
+    const body = new ReadableStream({ start(ctl) { ctl.enqueue(new TextEncoder().encode(big)); ctl.close(); } });
+    const r = await fetch(`${ctx.base}/mcp`, {
+      method: 'POST', duplex: 'half', body,
+      headers: { authorization: `Bearer ${c.access_token}`, 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+    });
+    assert.equal(r.status, 413);
+    assert.deepEqual(await r.json(), { error: 'Request body too large' });
+  } finally { await ctx.close(); }
+});

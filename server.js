@@ -42,6 +42,7 @@ const app = createApp({
   secret: env.HUB_SECRET.trim(),
   redirectAllowlist: (env.OAUTH_REDIRECT_ALLOWLIST || '').trim() || DEFAULT_REDIRECTS,
   allowLoopback: truthy(env.MCP_ALLOW_LOOPBACK),
+  trustedProxies: String(env.TRUSTED_PROXIES || '').trim() || undefined,
 });
 
 app.server.listen(PORT, HOST, () => {
