@@ -39,6 +39,11 @@
       "name": "SITE_TITLE",
       "description": "Title shown on the page.",
       "default": "Daily hub"
+    },
+    {
+      "name": "TRUSTED_PROXIES",
+      "description": "Peers allowed to set CF-Connecting-IP for the rate limits: loopback, private, IPs or CIDR ranges (comma-separated), or none. The default covers cloudflared and WebManager's proxy.",
+      "default": "loopback,private"
     }
   ]
 }

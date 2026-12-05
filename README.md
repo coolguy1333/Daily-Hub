@@ -68,8 +68,11 @@ Either of these blocks Claude's connector, so for the zone of `hub.example.com`:
 | `OAUTH_REDIRECT_ALLOWLIST` | no | default `https://claude.ai/api/mcp/auth_callback,https://claude.com/api/mcp/auth_callback` |
 | `MCP_ALLOW_LOOPBACK` | no | `true` also allows `http://localhost/callback` and `http://127.0.0.1/callback` on any port (Claude Code). Default `false`. |
 | `SITE_TITLE` | no | default `Daily hub` |
+| `TRUSTED_PROXIES` | no | TCP peers allowed to set `CF-Connecting-IP`, which the rate limits on `/oauth/register`, `/oauth/token` and unauthenticated `/mcp` count by: `loopback`, `private` (10/8, 172.16/12, 192.168/16, 100.64/10, fc00::/7, fe80::/10), IP addresses or CIDR ranges, comma-separated; `none` trusts nobody. Default `loopback,private`, which covers cloudflared on the same host and WebManager's proxy into the app container. Requests from anyone else are counted by their own address. |
 
-WebManager sets `PORT`, `DATA_DIR` and `PUBLIC_URL` itself. `PUBLIC_URL` must be the `https://`
+WebManager sets `PORT`, `DATA_DIR` and `PUBLIC_URL` itself. The app listens on `HOST` (default
+`0.0.0.0`, needed inside WebManager's container); when you run it directly next to cloudflared,
+set `HOST=127.0.0.1` so only the tunnel can reach it. `PUBLIC_URL` must be the `https://`
 address Claude uses (the OAuth metadata is built from it).
 
 Check: `https://hub.example.com/api/health` returns `{"status":"ok","version":"…"}`, and opening

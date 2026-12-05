@@ -56,7 +56,7 @@ async function startApp(opts = {}) {
     version: '1.0.0-test', dataDir: dir, publicUrl: base, title: 'Daily hub',
     teamDomain: TEAM, aud: AUD, allowedEmails: `${EMAIL}, Other@Example.com`, secret: SECRET,
     redirectAllowlist: opts.redirectAllowlist, allowLoopback: opts.allowLoopback || false,
-    mcpRateLimit: opts.mcpRateLimit,
+    mcpRateLimit: opts.mcpRateLimit, trustedProxies: opts.trustedProxies,
   }, { now: clock.now, fetch: fakeFetch, log: m => logs.push(m) });
   await new Promise(r => app.server.listen(port, '127.0.0.1', r));
 

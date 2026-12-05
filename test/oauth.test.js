@@ -190,7 +190,7 @@ test('refresh: rotates on use; a refresh token reused after 120 s fails and revo
   assert.equal(bad.body.error, 'invalid_grant');
 });
 
-test('refresh: a retry with the used token within 120 s gets a new pair in the same family', async () => {
+test('refresh: a retry with the used token within 120 s gets a new pair in the same family and revokes the earlier one', async () => {
   const c = await h.connect(ctx);
   const refresh = (rt, clientId = c.clientId) => h.token(ctx, { grant_type: 'refresh_token', refresh_token: rt, client_id: clientId });
   const first = await refresh(c.refresh_token);
@@ -206,21 +206,46 @@ test('refresh: a retry with the used token within 120 s gets a new pair in the s
   assert.notEqual(retry.body.access_token, first.body.access_token);
   assert.equal((await h.rpc(ctx, retry.body.access_token, 'tools/list')).status, 200);
   const fam = rt => ctx.app.store.oauth.refresh[require('crypto').createHash('sha256').update(rt).digest('hex')].family;
-  assert.equal(fam(retry.body.refresh_token), fam(first.body.refresh_token), 'same family');
+  assert.equal(fam(retry.body.refresh_token), fam(c.refresh_token), 'same family');
+  // The pair from the first use is revoked, so only one chain stays live.
+  assert.equal((await h.rpc(ctx, first.body.access_token, 'tools/list')).status, 401, 'first access token revoked');
+  const liveInFamily = () => Object.values(ctx.app.store.oauth.refresh).filter(r => !r.used && r.family === fam(c.refresh_token)).length;
+  assert.equal(liveInFamily(), 1, 'one live refresh token');
+  // A second retry inside the window also works and again replaces the previous pair.
+  const retry2 = await refresh(c.refresh_token);
+  assert.equal(retry2.status, 200);
+  assert.equal((await h.rpc(ctx, retry.body.access_token, 'tools/list')).status, 401, 'previous retry pair revoked');
+  assert.equal((await h.rpc(ctx, retry2.body.access_token, 'tools/list')).status, 200);
+  assert.equal(liveInFamily(), 1);
 
   // Another client can't use the grace window, and its attempt doesn't revoke anything.
   const other = await h.register(ctx);
   const stolen = await refresh(c.refresh_token, other.body.client_id);
   assert.deepEqual([stolen.status, stolen.body.error], [400, 'invalid_grant']);
-  assert.equal((await h.rpc(ctx, retry.body.access_token, 'tools/list')).status, 200);
+  assert.equal((await h.rpc(ctx, retry2.body.access_token, 'tools/list')).status, 200);
 
   // The grace counts from the first use: at 121 s the family is revoked.
   ctx.clock.advance(61e3);
   const late = await refresh(c.refresh_token);
   assert.deepEqual([late.status, late.body.error], [400, 'invalid_grant']);
-  assert.equal((await h.rpc(ctx, retry.body.access_token, 'tools/list')).status, 401);
-  assert.equal((await refresh(retry.body.refresh_token)).body.error, 'invalid_grant');
+  assert.equal((await h.rpc(ctx, retry2.body.access_token, 'tools/list')).status, 401);
+  assert.equal((await refresh(retry2.body.refresh_token)).body.error, 'invalid_grant');
   assert.equal((await refresh(first.body.refresh_token)).body.error, 'invalid_grant');
+  assert.equal((await refresh(retry.body.refresh_token)).body.error, 'invalid_grant');
+});
+
+test('refresh: a retry after the new refresh token was already used is reuse and revokes the family', async () => {
+  const c = await h.connect(ctx);
+  const refresh = rt => h.token(ctx, { grant_type: 'refresh_token', refresh_token: rt, client_id: c.clientId });
+  const first = await refresh(c.refresh_token);
+  assert.equal(first.status, 200);
+  const second = await refresh(first.body.refresh_token); // the client got the first response
+  assert.equal(second.status, 200);
+  ctx.clock.advance(10e3);
+  const replay = await refresh(c.refresh_token); // inside the grace window, but not a lost response
+  assert.deepEqual([replay.status, replay.body.error], [400, 'invalid_grant']);
+  assert.equal((await h.rpc(ctx, second.body.access_token, 'tools/list')).status, 401, 'family revoked');
+  assert.equal((await refresh(second.body.refresh_token)).body.error, 'invalid_grant');
 });
 
 test('refresh: a used token stored without used_at (older data) is still treated as reuse', async () => {
