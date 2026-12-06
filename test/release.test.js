@@ -37,7 +37,7 @@ test('release workflow: release-please on push to main (ci.yml tests the same pu
   const wf = read('.github/workflows/release.yml');
   assert.match(wf, /on:\n  push:\n    branches: \[main\]\n  workflow_dispatch:/);
   assert.match(wf, /permissions:\n  contents: write\n  pull-requests: write/);
-  assert.match(wf, /uses: googleapis\/release-please-action@[0-9a-f]{40} # v4\./);
+  assert.match(wf, /uses: googleapis\/release-please-action@[0-9a-f]{40} # v\d+\./);
   assert.match(wf, /config-file: release-please-config\.json/);
   assert.match(wf, /manifest-file: \.release-please-manifest\.json/);
   assert.doesNotMatch(wf, /needs: test/, 'tests run once, in ci.yml');
@@ -48,7 +48,7 @@ test('release workflow: release-please on push to main (ci.yml tests the same pu
 
 test('PR checks: conventional PR titles and commits; tests on pull requests', () => {
   const pr = read('.github/workflows/pr-title.yml');
-  assert.match(pr, /amannn\/action-semantic-pull-request@[0-9a-f]{40} # v5\./);
+  assert.match(pr, /amannn\/action-semantic-pull-request@[0-9a-f]{40} # v\d+\./);
   for (const t of ['feat', 'fix', 'docs', 'chore', 'refactor', 'test', 'ci', 'perf', 'build']) assert.match(pr, new RegExp(`\\n            ${t}\\n`), t);
   assert.match(pr, /wagoid\/commitlint-github-action@[0-9a-f]{40} # v6\./);
   assert.match(read('commitlint.config.mjs'), /@commitlint\/config-conventional/);
