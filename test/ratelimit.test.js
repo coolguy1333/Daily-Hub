@@ -48,7 +48,7 @@ test('CF-Connecting-IP is ignored unless the peer is a trusted proxy', async () 
 test('trusted proxy list: keywords, addresses and ranges', () => {
   const { trustedProxies, peerTrusted } = require('../lib/app');
   const def = trustedProxies();
-  for (const a of ['127.0.0.1', '::1', '::ffff:127.0.0.1', '172.17.0.1', '10.1.2.3', '192.168.10.20', '::ffff:172.18.0.1']) assert.equal(peerTrusted(def, a), true, a);
+  for (const a of ['127.0.0.1', '::1', '::ffff:127.0.0.1', '172.17.0.1', '10.1.2.3', '192.168.1.20', '::ffff:172.18.0.1']) assert.equal(peerTrusted(def, a), true, a);
   for (const a of ['203.0.113.5', '8.8.8.8', '2001:db8::1', '::ffff:203.0.113.5', '', 'junk']) assert.equal(peerTrusted(def, a), false, a);
   const custom = trustedProxies('loopback, 198.51.100.7, 2001:db8::/32');
   assert.equal(peerTrusted(custom, '198.51.100.7'), true);
