@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.3.2](https://github.com/coolguy1333/Daily-Hub/compare/v1.3.1...v1.3.2) (2026-12-14)
+
+
+### Bug Fixes
+
+* replace personal email with routing address ([9dfdd84](https://github.com/coolguy1333/Daily-Hub/commit/9dfdd84f4c812233f605082e2a3c480fdf86b7e9))
+* replace personal email with routing address ([30be721](https://github.com/coolguy1333/Daily-Hub/commit/30be721841e144129790c0a2609151de196f5ce5))
+
 ## [1.3.1](https://github.com/coolguy1333/Daily-Hub/compare/1.3.0...v1.3.1) (2026-12-05)
 
 
